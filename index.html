@@ -42,7 +42,7 @@ h1{font:400 clamp(56px,8vw,110px)/1 'Great Vibes',cursive;margin:0;color:#fffaf0
 window.onerror=(m,src,l,c)=>{document.body.insertAdjacentHTML('beforeend','<pre style="position:fixed;top:40px;left:10px;color:#f66;z-index:99;white-space:pre-wrap">'+m+' @'+l+':'+c+'</pre>')};
 {
 const W=()=>innerWidth,H=()=>innerHeight,R=Math.random,TAU=Math.PI*2;
-const small=W()<760,reduce=matchMedia('(prefers-reduced-motion:reduce)').matches&&!/motion/.test(location.search+location.hash);
+const small=W()<760,reduce=/stillmode/.test(location.hash);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(W(),H());
 document.body.prepend(renderer.domElement);document.getElementById('load').remove();
