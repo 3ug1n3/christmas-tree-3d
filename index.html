@@ -197,9 +197,10 @@ function stepIntro(dt,T){if(!txtP)return;iMat.uniforms.uT.value=T;stT+=dt;const 
   else{iPos[j]=tx;iPos[j+1]=ty;iPos[j+2]=tz}}
  ig.attributes.position.needsUpdate=true;
  if(stage==='sleigh'||stage==='toSleigh')for(let q=0;q<8;q++){const i=ti=(ti+1)%TRN;trail.set([sc.x-5*sdir+(R()-.5)*.4,sc.y-.4+(R()-.5)*.4,sc.z+(R()-.5)*.3],i*3);tl[i]=1}
- if(stage==='sleigh'&&stT>=SFLY){stage='tree';root.visible=true;prog=1;target=0;titleEl.style.opacity=1;gT=0;ph.forEach(g=>g.scale.setScalar(.001));try{firework();setTimeout(firework,500)}catch(e){}ui()}
+ if(stage==='toTree'){const k=cl((stT/dur-.5)/.45);if(k>0&&!root.visible){root.visible=true;prog=.45;target=0;ph.forEach(g=>g.scale.setScalar(.001));titleEl.style.opacity=1}iMat.opacity=1-k}
+ if(stage==='sleigh'&&stT>=SFLY){begin('toTree');ui()}
  if(dur&&stT>=dur+.2){if(stage==='gather'||stage==='toWords')stage='words';else if(stage==='toSleigh'){stage='sleigh'}
-  else if(stage==='toTree'){stage='tree';gT=0;ph.forEach(g=>g.scale.setScalar(.001));try{firework();setTimeout(firework,350);setTimeout(firework,700)}catch(e){}root.visible=true;prog=0;target=0;titleEl.style.opacity=1}ui()}
+  else if(stage==='toTree'){stage='tree';gT=0;try{firework();setTimeout(firework,350);setTimeout(firework,700)}catch(e){}root.visible=true;target=0;titleEl.style.opacity=1}ui()}
 }
 setTimeout(ui,50);
 
