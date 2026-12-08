@@ -142,7 +142,7 @@ function stepSleigh(T,dt){const u=T<0?.9:(T%FLY)/FLY,vis=u<.55;sleigh.visible=vi
  tg.attributes.position.needsUpdate=true;tg.attributes.color.needsUpdate=true}
 
 // ---- story: sparkles -> "Merry Christmas" -> Santa's sleigh -> tree, each step by hand (open palm) ----
-let stage='gather',stT=0,offAmt=0,lastStep=-9;const INTRO_END=1;let introT=0;
+let gT=9,stage='gather',stT=0,offAmt=0,lastStep=-9;const INTRO_END=1;let introT=0;
 const IN=small?3500:6000;
 function sample(draw,w,h,sc,n){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g);
  const d=g.getImageData(0,0,w,h).data,pts=[];for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2)if(d[(y*w+x)*4+3]>90)pts.push(x,y);
@@ -186,7 +186,7 @@ window.storyNext=()=>{const now=performance.now()/1000;if(now-lastStep<3.5||!txt
 return false};
 window.storyRestart=()=>{lastStep=performance.now()/1000;root.visible=false;iPts.visible=true;iMat.opacity=1;titleEl.style.opacity=0;target=0;begin('toWords');ui()};
 function stepIntro(dt,T){if(!txtP)return;iMat.uniforms.uT.value=T;stT+=dt;const o=[0,0,0];
- if(stage==='tree'){introT=INTRO_END;if(iPts.visible){iMat.opacity=Math.max(0,iMat.opacity-dt*7);if(iMat.opacity<=0)iPts.visible=false}return}
+ if(stage==='tree'){introT=INTRO_END;if(gT<4){gT+=dt;ph.forEach((g,k)=>{const x=cl((gT-.5-k*.15)/.7),y=x-1;g.scale.setScalar(Math.max(.001,x<1?1+2.7*y*y*y+1.7*y*y:1))})}if(iPts.visible){iMat.opacity=Math.max(0,iMat.opacity-dt*.8);if(iMat.opacity<=0)iPts.visible=false}return}
  introT=0;
  const dur={gather:3.5,toWords:2.5,toSleigh:3,toTree:3.5}[stage]||0;
  for(let i=0;i<IN;i++){const j=i*3,r=iRnd[i];let tx,ty,tz;
@@ -199,7 +199,7 @@ function stepIntro(dt,T){if(!txtP)return;iMat.uniforms.uT.value=T;stT+=dt;const 
  if(stage==='sleigh'||stage==='toSleigh')for(let q=0;q<8;q++){const i=ti=(ti+1)%TRN;trail.set([sc.x-5*sdir+(R()-.5)*.4,sc.y-.4+(R()-.5)*.4,sc.z+(R()-.5)*.3],i*3);tl[i]=1}
  if(stage==='sleigh'&&stT>=SFLY){begin('toTree');ui()}
  if(dur&&stT>=dur+.2){if(stage==='gather'||stage==='toWords')stage='words';else if(stage==='toSleigh'){stage='sleigh'}
-  else if(stage==='toTree'){stage='tree';try{firework();setTimeout(firework,350);setTimeout(firework,700)}catch(e){}root.visible=true;prog=0;target=0;titleEl.style.opacity=1}ui()}
+  else if(stage==='toTree'){stage='tree';gT=0;ph.forEach(g=>g.scale.setScalar(.001));try{firework();setTimeout(firework,350);setTimeout(firework,700)}catch(e){}root.visible=true;prog=0;target=0;titleEl.style.opacity=1}ui()}
 }
 setTimeout(ui,50);
 
