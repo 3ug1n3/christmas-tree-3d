@@ -17,8 +17,9 @@ h1{font:400 clamp(56px,8vw,110px)/1 'Great Vibes',cursive;margin:0;color:#fffaf0
 .bar button:hover,.bar label:hover{background:#ffffff22}
 .bar button:focus-visible,.bar label:focus-within{outline:2px solid var(--gold);outline-offset:2px}
 .bar input{position:absolute;opacity:0;width:1px;height:1px}
-#vid{position:fixed;right:16px;top:16px;width:160px;border-radius:12px;border:1px solid #ffffff44;transform:scaleX(-1);display:none;z-index:2}
-#gest{position:fixed;right:16px;top:140px;color:var(--gold);font-size:13px;z-index:2}
+#vid{position:fixed;left:-9999px;top:0;width:4px;height:3px;opacity:0}
+#hand{position:fixed;right:16px;top:16px;width:200px;height:150px;border-radius:12px;border:1px solid #ffffff33;background:#000;display:none;z-index:2}
+#gest{position:fixed;right:16px;top:174px;color:var(--gold);font-size:13px;z-index:2}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:#fff8;font:400 40px 'Great Vibes',cursive}
 </style></head><body>
 <div id="load">Merry Christmas…</div>
@@ -29,7 +30,7 @@ h1{font:400 clamp(56px,8vw,110px)/1 'Great Vibes',cursive;margin:0;color:#fffaf0
 <button id="spin">Pause spin</button>
 <button id="cam">✋ Hand control</button>
 </div>
-<video id="vid" playsinline muted></video><div id="gest"></div>
+<video id="vid" playsinline muted></video><canvas id="hand" width="400" height="300"></canvas><div id="gest"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
@@ -38,9 +39,10 @@ h1{font:400 clamp(56px,8vw,110px)/1 'Great Vibes',cursive;margin:0;color:#fffaf0
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
+window.onerror=(m,src,l,c)=>{document.body.insertAdjacentHTML('beforeend','<pre style="position:fixed;top:40px;left:10px;color:#f66;z-index:99;white-space:pre-wrap">'+m+' @'+l+':'+c+'</pre>')};
 {
 const W=()=>innerWidth,H=()=>innerHeight,R=Math.random,TAU=Math.PI*2;
-const small=W()<760;
+const small=W()<760,reduce=matchMedia('(prefers-reduced-motion:reduce)').matches&&!/motion/.test(location.search+location.hash);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(W(),H());
 document.body.prepend(renderer.domElement);document.getElementById('load').remove();
@@ -130,13 +132,56 @@ const sleigh=(()=>{const c=document.createElement('canvas');c.width=640;c.height
 const TRN=small?500:900,trail=new Float32Array(TRN*3).fill(-999),tl=new Float32Array(TRN),tc=new Float32Array(TRN*3);let ti=0;
 const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(trail,3));tg.setAttribute('color',new THREE.BufferAttribute(tc,3));
 scene.add(new THREE.Points(tg,new THREE.PointsMaterial({size:.14,map:dot,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
-const FLY=16,sleighTmp=new THREE.Vector3();
-function stepSleigh(T,dt){const u=(T%FLY)/FLY,vis=u<.55;sleigh.visible=vis;
+const FLY=16,sleighTmp=new THREE.Vector3();let t0Sleigh=18.5;
+function stepSleigh(T,dt){const u=T<0?.9:(T%FLY)/FLY,vis=u<.55;sleigh.visible=vis;
  if(vis){const k=u/.55,x=34-k*68,y=6.5+Math.sin(k*Math.PI)*3.5-k*1.5,z=-20;sleigh.position.set(x,y,z);sleigh.rotation.z=Math.cos(k*Math.PI)*.12;
   sleigh.position.y+=Math.sin(T*6)*.08;sleigh.lookAt(cam.position.x+x*.2,sleigh.position.y,cam.position.z);
   for(let j=0;j<4;j++){const i=ti=(ti+1)%TRN;sleighTmp.set(3.4+(R()-.5)*.3,-.5+(R()-.5)*.3,0).applyMatrix4(sleigh.matrixWorld);trail.set([sleighTmp.x,sleighTmp.y,sleighTmp.z],i*3);tl[i]=1}}
  for(let i=0;i<TRN;i++){if(tl[i]<=0)continue;tl[i]-=dt*.45;trail[i*3+1]-=dt*.25;const a=Math.max(0,tl[i]);tc[i*3]=a;tc[i*3+1]=a*.9;tc[i*3+2]=a*.7}
  tg.attributes.position.needsUpdate=true;tg.attributes.color.needsUpdate=true}
+
+// ---- opening scene: sparkles -> "Merry Christmas" -> Santa's sleigh -> the tree ----
+const INTRO_END=12.5;let introT=reduce?INTRO_END:0,offAmt=0;
+const IN=small?3500:6000;
+function sample(draw,w,h,sc,n){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g);
+ const d=g.getImageData(0,0,w,h).data,pts=[];for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2)if(d[(y*w+x)*4+3]>90)pts.push(x,y);
+ const out=new Float32Array(n*3);for(let i=0;i<n;i++){const k=Math.floor(R()*pts.length/2)*2;out[i*3]=(pts[k]-w/2)*sc;out[i*3+1]=(h/2-pts[k+1])*sc;out[i*3+2]=(R()-.5)*.4}return out}
+let txtP=null,slP=null;
+const drawSleigh=g=>{g.font='96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textBaseline='middle';
+ g.fillText('\u{1F98C}',40,80);g.fillText('\u{1F98C}',170,80);g.fillText('\u{1F6F7}',360,100);g.fillText('\u{1F385}',372,62);
+ g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(120,82);g.lineTo(170,84);g.moveTo(250,84);g.quadraticCurveTo(310,74,372,96);g.stroke()};
+const iStart=new Float32Array(IN*3);for(let i=0;i<IN;i++){const t=R()*TAU,p=Math.acos(2*R()-1),r=25+R()*25;iStart.set([r*Math.sin(p)*Math.cos(t),r*Math.cos(p)*.6+3,r*Math.sin(p)*Math.sin(t)-10],i*3)}
+const iPos=new Float32Array(iStart),iRnd=new Float32Array(IN).map(()=>R());
+const ig=new THREE.BufferGeometry();ig.setAttribute('position',new THREE.BufferAttribute(iPos,3));
+const iMat=new THREE.PointsMaterial({size:.28,map:dot,color:0xfff3e0,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});
+const iPts=new THREE.Points(ig,iMat);iPts.frustumCulled=false;scene.add(iPts);
+(async()=>{try{await document.fonts.load('200px "Great Vibes"')}catch(e){}
+ txtP=sample(g=>{g.fillStyle='#fff';g.font='190px "Great Vibes",cursive';g.textAlign='center';g.textBaseline='middle';g.fillText('Merry Christmas',700,160)},1400,320,small?1/62:1/46,IN);
+ slP=sample(drawSleigh,640,160,1/30,IN);for(let i=0;i<IN;i++)slP[i*3]*=-1})();
+const titleEl=document.querySelector('.top'),barEl=document.querySelector('.bar');
+if(!reduce){titleEl.style.opacity=0;barEl.style.opacity=0;titleEl.style.transition=barEl.style.transition='opacity 1.2s';root.visible=false}
+addEventListener('pointerdown',()=>{if(introT<INTRO_END-1.5)introT=Math.max(introT,8.8)},{once:true});
+const eo=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,cl=x=>Math.max(0,Math.min(1,x));
+const sc=new THREE.Vector3(),starW=new THREE.Vector3(0,TH-7+.6,0);
+function stepIntro(dt,T){if(introT>=INTRO_END){iPts.visible=false;return}
+ if(!txtP){return}introT+=dt;const t=introT;
+ if(t>8.6&&!root.visible){root.visible=true;prog=1;target=0}
+ if(t>10.2){titleEl.style.opacity=1;barEl.style.opacity=1}
+ iMat.opacity=t<10?1:cl(1-(t-10)/1.6);
+ const fk=cl((t-6)/3.2),cx=-6+fk*6+Math.sin(fk*Math.PI)*12,cy=2+Math.sin(fk*Math.PI)*5+fk*(starW.y-2)*.9,shrink=1-.92*Math.pow(fk,2.2);
+ sc.set(cx,cy,0);
+ for(let i=0;i<IN;i++){const j=i*3,r=iRnd[i];let x,y,z;
+  const tx=txtP[j],ty=txtP[j+1]+2.5,tz=txtP[j+2];
+  const sx=slP[j]*(t<6?1:shrink)+(t<6?-6:sc.x),sy=slP[j+1]*(t<6?1:shrink)+(t<6?2:sc.y),sz=slP[j+2];
+  if(t<3.2){const e=eo(cl(t/3.2*1.15-r*.15));x=iStart[j]+(tx-iStart[j])*e;y=iStart[j+1]+(ty-iStart[j+1])*e;z=iStart[j+2]+(tz-iStart[j+2])*e}
+  else if(t<4.6){x=tx;y=ty+Math.sin(T*2+r*30)*.03;z=tz}
+  else if(t<6){const e=eo(cl((t-4.6)/1.4*1.2-r*.2));x=tx+(sx-tx)*e;y=ty+(sy-ty)*e;z=tz+(sz-tz)*e}
+  else if(t<9.2){x=sx;y=sy+Math.sin(T*8+sx)*.04;z=sz}
+  else{const e=eo(cl((t-9.2)/1.2));x=sx+(starW.x+(R()-.5)*.3-sx)*e;y=sy+(starW.y-sy)*e;z=sz*(1-e)}
+  iPos[j]=x;iPos[j+1]=y;iPos[j+2]=z}
+ ig.attributes.position.needsUpdate=true;
+ if(t>6&&t<9.4)for(let q=0;q<5;q++){const i=ti=(ti+1)%TRN;trail.set([sc.x-5*shrink+(R()-.5)*.4,sc.y-.4*shrink+(R()-.5)*.4,(R()-.5)*.3],i*3);tl[i]=1}
+}
 const FW=2400,fp=new Float32Array(FW*3).fill(-999),fc=new Float32Array(FW*3),fv=new Float32Array(FW*3),fl=new Float32Array(FW),fb=new Float32Array(FW*3);let fi=0;
 const fwg=new THREE.BufferGeometry();fwg.setAttribute('position',new THREE.BufferAttribute(fp,3));fwg.setAttribute('color',new THREE.BufferAttribute(fc,3));
 scene.add(new THREE.Points(fwg,new THREE.PointsMaterial({size:.3,map:dot,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
@@ -161,9 +206,8 @@ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{dist=Math.max(16,Math.min(50,dist+e.deltaY*.02))},{passive:true});
 addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();setT(1)}});
 addEventListener('keyup',e=>{if(e.code==='Space'&&e.target===document.body)setT(0)});
-function setOff(){cam.aspect=W()/H();if(W()>900)cam.setViewOffset(W(),H(),-W()*.13,0,W(),H());else cam.clearViewOffset();cam.updateProjectionMatrix()}setOff();
+function setOff(){cam.aspect=W()/H();if(W()>900&&offAmt>.001)cam.setViewOffset(W(),H(),-W()*.13*offAmt,0,W(),H());else cam.clearViewOffset();cam.updateProjectionMatrix()}setOff();
 addEventListener('resize',()=>{renderer.setSize(W(),H());comp.setSize(W(),H());setOff();U.uPx.value=Math.min(1.4,renderer.getPixelRatio()*H()/1000)});
-const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const camL=new THREE.Vector3(),tmp=new THREE.Vector3(),tmpO=new THREE.Object3D();let last=performance.now();
 function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;const T=now/1000;
  prog+=(target-prog)*(1-Math.exp(-dt*1.6));U.uP.value=prog;U.uT.value=reduce?0:T;fin.uniforms.uT.value=T%10;
@@ -178,9 +222,10 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;const T=now/
  const d=dg.attributes.position.array;for(let i=0;i<DN;i++){d[i*3+1]+=dt*dv[i]*.5;d[i*3]+=Math.sin(T*.3+i)*dt*.1;if(d[i*3+1]>30)d[i*3+1]=-4}dg.attributes.position.needsUpdate=true;
  for(let i=0;i<FW;i++){if(fl[i]<=0)continue;fl[i]-=dt*.55;fv[i*3+1]-=dt*3;for(let k=0;k<3;k++){fv[i*3+k]*=.975;fp[i*3+k]+=fv[i*3+k]*dt}const a=Math.min(1,Math.max(0,fl[i]));for(let k=0;k<3;k++)fc[i*3+k]=fb[i*3+k]*a;if(fl[i]<=0)fp[i*3+1]=-999}
  fwg.attributes.position.needsUpdate=true;fwg.attributes.color.needsUpdate=true;
- if(!drag){vel*=.94;az+=vel+(auto&&!reduce?dt*.08:0)}
+ if(!drag){vel*=.94;az+=vel+(auto&&!reduce&&introT>=INTRO_END?dt*.08:0)}
+ {const want=introT>10?1:0;const o=offAmt+(want-offAmt)*Math.min(1,dt*1.2);if(Math.abs(o-offAmt)>1e-4){offAmt=o;setOff()}}
  cam.position.set(dist*Math.sin(pol)*Math.sin(az),1+dist*Math.cos(pol),dist*Math.sin(pol)*Math.cos(az));cam.lookAt(0,.5,0);
- sleigh.updateMatrixWorld();stepSleigh(reduce?4:T,dt);
+ stepIntro(dt,T);if(introT>=INTRO_END){sleigh.updateMatrixWorld();stepSleigh(reduce?-1:T-t0Sleigh,dt)}else{sleigh.visible=false;stepSleigh(-1,dt)}
  comp.render();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 }
@@ -189,19 +234,23 @@ requestAnimationFrame(frame);
 import {GestureRecognizer,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3';
 const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
 const M='https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
-const btn=document.getElementById('cam'),vid=document.getElementById('vid'),out=document.getElementById('gest');
+const btn=document.getElementById('cam'),vid=document.getElementById('vid'),out=document.getElementById('gest'),hc=document.getElementById('hand'),hx=hc.getContext('2d');
+const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawHand(lm){hx.fillStyle='#000';hx.fillRect(0,0,400,300);if(!lm)return;const P=lm.map(p=>[(1-p.x)*400,p.y*300]);
+ hx.strokeStyle='rgba(255,230,180,.85)';hx.lineWidth=2.5;hx.lineCap='round';hx.shadowColor='#ffd27a';hx.shadowBlur=8;hx.beginPath();for(const[a,b]of LINKS){hx.moveTo(P[a][0],P[a][1]);hx.lineTo(P[b][0],P[b][1])}hx.stroke();
+ hx.fillStyle='#fff';for(const[x,y]of P){hx.beginPath();hx.arc(x,y,4,0,7);hx.fill()}hx.shadowBlur=0}
 let rec=null,on=false,lastX=null,lastT=-1;
 btn.onclick=async()=>{
- if(on){on=false;vid.srcObject&&vid.srcObject.getTracks().forEach(t=>t.stop());vid.style.display='none';out.textContent='';btn.textContent='✋ Hand control';return}
+ if(on){on=false;vid.srcObject&&vid.srcObject.getTracks().forEach(t=>t.stop());hc.style.display='none';out.textContent='';btn.textContent='✋ Hand control';return}
  try{btn.textContent='Loading…';
   if(!rec){const fs=await FilesetResolver.forVisionTasks(V);rec=await GestureRecognizer.createFromOptions(fs,{baseOptions:{modelAssetPath:M,delegate:'GPU'},runningMode:'VIDEO',numHands:1})}
   vid.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});await vid.play();
-  vid.style.display='block';on=true;btn.textContent='Stop hand control';loop();
+  hc.style.display='block';drawHand(null);on=true;btn.textContent='Stop hand control';loop();
  }catch(e){btn.textContent='✋ Hand control';out.textContent='Camera not available: '+e.message}};
 function loop(){if(!on)return;
  if(vid.currentTime!==lastT){lastT=vid.currentTime;const r=rec.recognizeForVideo(vid,performance.now());const g=r.gestures[0]&&r.gestures[0][0];
   if(g){const n=g.categoryName;if(n==='Open_Palm')treeCtl.set(1);else if(n==='Closed_Fist')treeCtl.set(0);else if(n==='Victory'&&performance.now()-(window._fwT||0)>700){window._fwT=performance.now();firework()}
-   out.textContent=n.replace('_',' ');const x=r.landmarks[0][9].x;if(lastX!==null)treeCtl.spin(-(x-lastX)*1.2);lastX=x}else{out.textContent='No hand';lastX=null}}
+   out.textContent=n.replace('_',' ');drawHand(r.landmarks[0]);const x=r.landmarks[0][9].x;if(lastX!==null)treeCtl.spin(-(x-lastX)*1.2);lastX=x}else{out.textContent='No hand';lastX=null;drawHand(null)}}
  requestAnimationFrame(loop)}
 </script>
 </body></html>
