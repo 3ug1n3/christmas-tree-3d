@@ -176,9 +176,9 @@ const ui=()=>{const tog=document.getElementById('tog');
  else if(stage==='gather'){hintEl.textContent=''}
  else{hintEl.textContent='';tog.textContent=target?'Gather':'Scatter'}
  hintEl.style.opacity=hintEl.textContent?.75:0};
-window.storyNext=()=>{const now=performance.now()/1000;if(now-lastStep<3.5||!txtP)return false;if(stage!=='words'&&stage!=='sleigh')return false;
+window.storyNext=()=>{const now=performance.now()/1000;if(now-lastStep<3.5||!txtP)return false;if(stage!=='words')return false;
  if(stage==='words'||stage==='gather'){lastStep=now;begin('toSleigh');ui();return true}
- if(stage==='sleigh'){lastStep=now;begin('toTree');ui();return true}return false};
+return false};
 window.storyRestart=()=>{lastStep=performance.now()/1000;root.visible=false;iPts.visible=true;iMat.opacity=1;titleEl.style.opacity=0;target=0;begin('toWords');ui()};
 function stepIntro(dt,T){if(!txtP)return;stT+=dt;const o=[0,0,0];
  if(stage==='tree'){introT=INTRO_END;if(iPts.visible){iMat.opacity=Math.max(0,iMat.opacity-dt*1.2);if(iMat.opacity<=0)iPts.visible=false}return}
