@@ -23,7 +23,7 @@ h1{font:400 clamp(56px,8vw,110px)/1 'Great Vibes',cursive;margin:0;color:#fffaf0
 #load{position:fixed;inset:0;display:grid;place-items:center;color:#fff8;font:400 40px 'Great Vibes',cursive}
 </style></head><body>
 <div id="load">Merry Christmas…</div>
-<div class="top"><h1>Merry<br>Christmas</h1><p>✋ open palm — next / scatter<br>✊ fist — gather<br>✌️ peace — fireworks<br>🤏 pinch — open a photo<br>👍 thumbs up — replay<br>move your hand to spin</p></div>
+<div class="top"><h1>Merry<br>Christmas</h1><p>✋ open palm — next / scatter<br>✊ fist — gather<br>✌️ peace — fireworks<br>👌 pinch (other fingers open) — open a photo<br>👍 thumbs up — replay<br>move your hand to spin</p></div>
 <div class="bar">
 <button id="tog">Scatter</button>
 <label>Add photos<input id="files" type="file" accept="image/*" multiple></label>
@@ -171,19 +171,19 @@ const sc=new THREE.Vector3();
 function sleighAt(i,T,o){const j=i*3;const bx=Math.sin(T*.5)*2.5,by=3+Math.sin(T*1.1)*.6;o[0]=slP[j]+bx;o[1]=slP[j+1]+by+Math.sin(T*8+slP[j])*.05;o[2]=slP[j+2];sc.set(bx,by,0)}
 function begin(next){iFrom.set(iPos);stage=next;stT=0}
 const ui=()=>{const tog=document.getElementById('tog');
- if(stage==='words'||stage==='toWords'){hintEl.textContent='✋ Open your palm (or tap Next) to call Santa';tog.textContent='Next ✨'}
- else if(stage==='sleigh'||stage==='toSleigh'){hintEl.textContent='✋ Open your palm again (or tap Next) to grow the tree';tog.textContent='Next ✨'}
+ if(stage==='words'||stage==='toWords'){hintEl.textContent='✋ Open your palm once (or tap Next) to call Santa';tog.textContent='Next ✨'}
+ else if(stage==='sleigh'||stage==='toSleigh'){hintEl.textContent='✋ Close your hand, then open your palm again (or tap Next) to grow the tree';tog.textContent='Next ✨'}
  else if(stage==='gather'){hintEl.textContent=''}
  else{hintEl.textContent='';tog.textContent=target?'Gather':'Scatter'}
  hintEl.style.opacity=hintEl.textContent?.75:0};
-window.storyNext=()=>{const now=performance.now()/1000;if(now-lastStep<1.4||!txtP)return false;
+window.storyNext=()=>{const now=performance.now()/1000;if(now-lastStep<3.5||!txtP)return false;if(stage!=='words'&&stage!=='sleigh')return false;
  if(stage==='words'||stage==='gather'){lastStep=now;begin('toSleigh');ui();return true}
  if(stage==='sleigh'){lastStep=now;begin('toTree');ui();return true}return false};
 window.storyRestart=()=>{lastStep=performance.now()/1000;root.visible=false;iPts.visible=true;iMat.opacity=1;titleEl.style.opacity=0;target=0;begin('toWords');ui()};
 function stepIntro(dt,T){if(!txtP)return;stT+=dt;const o=[0,0,0];
  if(stage==='tree'){introT=INTRO_END;if(iPts.visible){iMat.opacity=Math.max(0,iMat.opacity-dt*1.2);if(iMat.opacity<=0)iPts.visible=false}return}
  introT=0;
- const dur={gather:3.2,toWords:1.8,toSleigh:1.6,toTree:2}[stage]||0;
+ const dur={gather:3.5,toWords:2.5,toSleigh:3,toTree:3.5}[stage]||0;
  for(let i=0;i<IN;i++){const j=i*3,r=iRnd[i];let tx,ty,tz;
   if(stage==='gather'||stage==='words'||stage==='toWords'){tx=txtP[j];ty=txtP[j+1]+Math.sin(T*2+r*30)*.03;tz=txtP[j+2]}
   else if(stage==='toSleigh'||stage==='sleigh'){sleighAt(i,T,o);tx=o[0];ty=o[1];tz=o[2]}
@@ -222,7 +222,7 @@ const setT=v=>{target=v;tog.textContent=v?'Gather':'Scatter'};
 tog.onclick=()=>{if(stage!=='tree'){storyNext();return}setT(target?0:1);ui()};
 document.getElementById('replay').onclick=()=>storyRestart();
 spinB.onclick=()=>{auto=!auto;spinB.textContent=auto?'Pause spin':'Resume spin'};
-window.treeCtl={set:v=>{if(stage!=='tree'){if(v===1)storyNext();return}setT(v);ui()},spin:d=>{vel=d*1.5},restart:()=>storyRestart()};
+window.treeCtl={set:v=>{if(stage!=='tree'){if(v===1)storyNext();return}setT(v);ui()},spin:d=>{vel=d*1.5},restart:()=>storyRestart(),inStory:()=>stage!=='tree'};
 const cv=renderer.domElement;
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};moved=0;cv.setPointerCapture(e.pointerId);held=false;holdT=setTimeout(()=>{if(moved<8&&stage==='tree'){held=true;setT(1);ui()}},300)});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);az-=dx*.006;vel=-dx*.003;pol=Math.max(.9,Math.min(1.75,pol-dy*.004));drag={x:e.clientX,y:e.clientY}});
@@ -264,7 +264,7 @@ const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11
 function drawHand(lm){hx.fillStyle='#000';hx.fillRect(0,0,400,300);if(!lm)return;const P=lm.map(p=>[(1-p.x)*400,p.y*300]);
  hx.strokeStyle='rgba(255,230,180,.85)';hx.lineWidth=2.5;hx.lineCap='round';hx.shadowColor='#ffd27a';hx.shadowBlur=8;hx.beginPath();for(const[a,b]of LINKS){hx.moveTo(P[a][0],P[a][1]);hx.lineTo(P[b][0],P[b][1])}hx.stroke();
  hx.fillStyle='#fff';for(const[x,y]of P){hx.beginPath();hx.arc(x,y,4,0,7);hx.fill()}hx.shadowBlur=0}
-let rec=null,on=false,lastX=null,lastT=-1,pinching=false;
+let rec=null,on=false,lastX=null,lastT=-1,pinching=false,pinHold=0,palmArmed=true;
 btn.onclick=async()=>{
  if(on){on=false;vid.srcObject&&vid.srcObject.getTracks().forEach(t=>t.stop());hc.style.display='none';out.textContent='';handPtr(0,0,false);btn.textContent='✋ Hand control';return}
  try{btn.textContent='Loading…';
@@ -275,10 +275,11 @@ btn.onclick=async()=>{
 function loop(){if(!on)return;
  if(vid.currentTime!==lastT){lastT=vid.currentTime;const r=rec.recognizeForVideo(vid,performance.now());const g=r.gestures[0]&&r.gestures[0][0];
   const L=r.landmarks[0];if(L){const size=Math.hypot(L[0].x-L[9].x,L[0].y-L[9].y)||.1,pd=Math.hypot(L[4].x-L[8].x,L[4].y-L[8].y)/size,px=1-L[8].x,py=L[8].y;
-   const pin=pd<.32;handPtr(px,py,true,pin);if(pin&&!pinching){pinching=true;photoPick(px,py)}else if(!pin&&pinching&&pd>.45){pinching=false;photoClose()}
+   const D=(i,j)=>Math.hypot(L[i].x-L[j].x,L[i].y-L[j].y),ext=f=>D(0,f)>D(0,f-3)*1.25,others=ext(12)+ext(16)+ext(20)>=2,fist=g&&g.categoryName==='Closed_Fist'&&g.score>.5;
+   const pinNow=pd<.3&&others&&!fist;pinHold=pinNow?pinHold+1:0;const pin=pinHold>=4;handPtr(px,py,true,pinNow);if(pin&&!pinching){pinching=true;photoPick(px,py)}else if(!pin&&pinching&&pd>.45){pinching=false;photoClose()}
    if(pinching){drawHand(L);out.textContent='Pinch';requestAnimationFrame(loop);return}}else{handPtr(0,0,false);if(pinching){pinching=false;photoClose()}}
-  if(g){const n=g.categoryName;if(n==='Open_Palm')treeCtl.set(1);else if(n==='Closed_Fist')treeCtl.set(0);else if(n==='Thumb_Up'&&performance.now()-(window._ruT||0)>2000){window._ruT=performance.now();treeCtl.restart()}else if(n==='Victory'&&performance.now()-(window._fwT||0)>700){window._fwT=performance.now();firework()}
-   out.textContent=n.replace('_',' ');drawHand(r.landmarks[0]);const x=r.landmarks[0][9].x;if(lastX!==null)treeCtl.spin(-(x-lastX)*1.2);lastX=x}else{out.textContent='No hand';lastX=null;drawHand(null)}}
+  if(g){const n=g.categoryName;if(n!=='Open_Palm')palmArmed=true;if(n==='Open_Palm'){if(treeCtl.inStory()){if(palmArmed&&g.score>.6){palmArmed=false;treeCtl.set(1)}}else treeCtl.set(1)}else if(n==='Closed_Fist')treeCtl.set(0);else if(n==='Thumb_Up'&&performance.now()-(window._ruT||0)>2000){window._ruT=performance.now();treeCtl.restart()}else if(n==='Victory'&&performance.now()-(window._fwT||0)>700){window._fwT=performance.now();firework()}
+   out.textContent=n.replace('_',' ');drawHand(r.landmarks[0]);const x=r.landmarks[0][9].x;if(lastX!==null)treeCtl.spin(-(x-lastX)*1.2);lastX=x}else{out.textContent='No hand';lastX=null;palmArmed=true;drawHand(null)}}
  requestAnimationFrame(loop)}
 </script>
 </body></html>
