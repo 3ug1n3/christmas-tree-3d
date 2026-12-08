@@ -3,17 +3,16 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Grand Christmas Tree</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Inter:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:wght@500;700&family=Inter:wght@400;600&display=swap');
 :root{color-scheme:dark;--gold:#f3c969;--ink:#f6efe0}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#03080a;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
-#bg{position:fixed;inset:0;z-index:-1;width:100%;height:100%}
 canvas{display:block;touch-action:none;cursor:grab}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
 .top{position:fixed;top:16px;left:20px;right:20px;pointer-events:none;text-align:center}
-h1{font:700 clamp(34px,6vw,64px)/1.05 'Cormorant Garamond',serif;margin:0;color:var(--gold);text-shadow:0 0 24px #f3c96966}
+h1{font:400 clamp(48px,9vw,96px)/1 'Great Vibes',cursive;margin:0;background:linear-gradient(180deg,#fff6d8 10%,#f3c969 45%,#b8862b 90%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px #f3c96977)}
 .top p{margin:4px 0 0;opacity:.7;font-size:14px}
 .bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:94vw}
 .bar button,.bar label{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid #f3c96988;background:#0b1712cc;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;backdrop-filter:blur(6px)}
@@ -24,7 +23,6 @@ h1{font:700 clamp(34px,6vw,64px)/1.05 'Cormorant Garamond',serif;margin:0;color:
 #gest{position:fixed;right:16px;top:140px;color:var(--gold);font-size:13px;z-index:2}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--gold);font:500 22px 'Cormorant Garamond',serif}
 </style>
-<canvas id="bg"></canvas>
 <div id="load">Decorating the tree…</div>
 <div class="top"><h1>Merry Christmas</h1><p>✋ open palm = scatter · ✊ fist = rebuild · ✌️ peace = fireworks · move hand to spin</p></div>
 <div class="bar">
@@ -35,11 +33,17 @@ h1{font:700 clamp(34px,6vw,64px)/1.05 'Cormorant Garamond',serif;margin:0;color:
 </div>
 <video id="vid" playsinline muted></video>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 {
 const W=()=>innerWidth,H=()=>innerHeight;
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(W(),H());
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(W(),H());
 document.body.prepend(renderer.domElement);document.getElementById('load').remove();
 const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(50,W()/H(),0.1,200);
@@ -47,37 +51,45 @@ const root=new THREE.Group();scene.add(root);
 const small=W()<600, N=small?22000:45000;
 const spr=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'rgba(255,255,255,.8)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 const TH=9,TR=3.6;
+const U={uTime:{value:0},uPix:{value:renderer.getPixelRatio()*innerHeight/2}};
+const VS=`attribute float aSize;attribute float aPh;uniform float uTime;uniform float uPix;varying vec3 vC;varying float vT;
+void main(){vC=color;vec4 mv=modelViewMatrix*vec4(position,1.);float tw=.55+.45*sin(uTime*2.3+aPh*3.);vT=tw;
+gl_PointSize=aSize*uPix*tw/-mv.z;gl_Position=projectionMatrix*mv;}`;
+const FS=`varying vec3 vC;varying float vT;void main(){vec2 d=gl_PointCoord-.5;float r=length(d);if(r>.5)discard;
+float core=smoothstep(.5,.0,r);float hot=smoothstep(.18,.0,r);gl_FragColor=vec4(vC*core+vec3(1.)*hot*.35*vT,core*.85);}`;
 function cloud(){const t=Math.random()*Math.PI*2,p=Math.acos(2*Math.random()-1),r=8+Math.random()*10;return[r*Math.sin(p)*Math.cos(t),r*Math.cos(p)+4,r*Math.sin(p)*Math.sin(t)]}
 function makeLayer(n,size,colorFn,treeFn){
  const tree=new Float32Array(n*3),scat=new Float32Array(n*3),pos=new Float32Array(n*3),col=new Float32Array(n*3);
  for(let i=0;i<n;i++){const a=treeFn(i),b=cloud(),c=colorFn(i);
   tree.set(a,i*3);scat.set(b,i*3);pos.set(a,i*3);col.set(c,i*3)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
- const m=new THREE.PointsMaterial({size,map:spr,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+ const sz=new Float32Array(n),ph=new Float32Array(n);for(let i=0;i<n;i++){sz[i]=size*(Math.random()<.06?2.6:.6+Math.random()*.8);ph[i]=Math.random()*6.28}
+ g.setAttribute('aSize',new THREE.BufferAttribute(sz,1));g.setAttribute('aPh',new THREE.BufferAttribute(ph,1));
+ const m=new THREE.ShaderMaterial({uniforms:U,vertexShader:VS,fragmentShader:FS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexColors:true});
  const p=new THREE.Points(g,m);root.add(p);return{p,tree,scat,pos,n,m}}
 function conePt(){const h=Math.pow(Math.random(),.8)*TH;const rad=(1-h/TH)*TR*Math.sqrt(Math.random());const t=Math.random()*Math.PI*2;
  const tier=Math.sin(h*3.2)*.25;return[Math.cos(t)*(rad+tier),h,Math.sin(t)*(rad+tier)]}
-const greens=[[.05,.55,.25],[.1,.75,.35],[.02,.35,.18],[.9,.7,.25]];
-const body=makeLayer(N,.09,()=>{const c=Math.random()<.12?greens[3]:greens[Math.floor(Math.random()*3)];return c},conePt);
+const greens=[[.06,.45,.1],[.16,.66,.18],[.03,.28,.07],[1,.74,.25],[1,.93,.8]];
+const body=makeLayer(N,.095,()=>{const q=Math.random();return q<.16?greens[3]:q<.2?greens[4]:greens[Math.floor(Math.random()*3)]},conePt);
 const LN=small?260:500,lightCols=[[1,.2,.2],[1,.8,.3],[.4,.7,1],[1,1,1],[1,.4,.8]];
-const lights=makeLayer(LN,.32,i=>lightCols[i%5],i=>{const f=i/LN,h=f*TH,r=(1-f)*TR+.1,t=f*Math.PI*2*9;return[Math.cos(t)*r,h,Math.sin(t)*r]});
+const lights=makeLayer(LN,.3,i=>lightCols[i%5],i=>{const f=i/LN,h=f*TH,r=(1-f)*TR+.1,t=f*Math.PI*2*9;return[Math.cos(t)*r,h,Math.sin(t)*r]});
 const lightBase=lights.p.geometry.attributes.color.array.slice();
 const ON=small?60:120;
-const orn=makeLayer(ON,.55,()=>[[.9,.1,.15],[.95,.75,.25],[.8,.85,.95]][Math.floor(Math.random()*3)],()=>{const h=Math.random()*TH*.9,r=(1-h/TH)*TR*.95,t=Math.random()*7;return[Math.cos(t)*r,h,Math.sin(t)*r]});
+const orn=makeLayer(ON,.45,()=>[[.9,.1,.15],[.95,.75,.25],[.8,.85,.95]][Math.floor(Math.random()*3)],()=>{const h=Math.random()*TH*.9,r=(1-h/TH)*TR*.95,t=Math.random()*7;return[Math.cos(t)*r,h,Math.sin(t)*r]});
 const starShape=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.22:.55,a=i/10*Math.PI*2+Math.PI/2;i?starShape.lineTo(Math.cos(a)*r,Math.sin(a)*r):starShape.moveTo(Math.cos(a)*r,Math.sin(a)*r)}
 const star=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape,{depth:.12,bevelEnabled:false}),new THREE.MeshBasicMaterial({color:0xffd970}));
-star.position.y=TH+.4;root.add(star);
-const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:spr,color:0xffd66b,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));halo.scale.set(3.5,3.5,1);halo.position.y=TH+.45;root.add(halo);
+star.position.y=TH+.4;star.scale.setScalar(1.5);root.add(star);
+const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:spr,color:0xffd66b,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));halo.scale.set(2.2,2.2,1);halo.position.y=TH+.45;root.add(halo);
 const SN=small?700:1500,sp=new Float32Array(SN*3);for(let i=0;i<SN;i++){sp[i*3]=(Math.random()-.5)*40;sp[i*3+1]=Math.random()*25-3;sp[i*3+2]=(Math.random()-.5)*40}
 const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
-const snow=new THREE.Points(sg,new THREE.PointsMaterial({size:.14,map:spr,color:0xe8eef5,transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(snow);
+const snow=new THREE.Points(sg,new THREE.PointsMaterial({size:.14,map:spr,color:0xe8eef5,transparent:true,opacity:.45,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(snow);
 const photos=[];const pgroup=new THREE.Group();root.add(pgroup);
 function polaroid(img,label){const c=document.createElement('canvas');c.width=360;c.height=430;const g=c.getContext('2d');
  g.fillStyle='#fbf8f1';g.fillRect(0,0,360,430);
  if(img){const s=Math.max(320/img.width,320/img.height),w=img.width*s,h=img.height*s;g.save();g.beginPath();g.rect(20,20,320,320);g.clip();g.drawImage(img,20+(320-w)/2,20+(320-h)/2,w,h);g.restore()}
  else{const gr=g.createLinearGradient(0,20,0,340);gr.addColorStop(0,'#123d2b');gr.addColorStop(1,'#7a1620');g.fillStyle=gr;g.fillRect(20,20,320,320);g.fillStyle='#f3c969';g.font='bold 120px serif';g.textAlign='center';g.fillText('★',180,215)}
  g.fillStyle='#333';g.font='italic 30px "Cormorant Garamond",serif';g.textAlign='center';g.fillText(label,180,395);
- const t=new THREE.CanvasTexture(c);const m=new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,transparent:true});
+ const t=new THREE.CanvasTexture(c);const m=new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,transparent:true,color:0x8c8c8c});
  return new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.43),m)}
 function layout(){photos.forEach((m,i)=>{const n=photos.length,f=(i+.5)/n,h=1+f*(TH-2.5),r=(1-h/TH)*TR+1.6,a=i*2.4;
  m.userData.tree=new THREE.Vector3(Math.cos(a)*r,h,Math.sin(a)*r);const s=cloud();m.userData.scat=new THREE.Vector3(s[0]*.7,s[1],s[2]*.7);m.userData.ph=Math.random()*6})}
@@ -87,36 +99,33 @@ let replaced=false;
 document.getElementById('files').onchange=e=>{const fs=[...e.target.files];if(!fs.length)return;
  if(!replaced){photos.splice(0).forEach(m=>pgroup.remove(m));replaced=true}
  fs.forEach(f=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>addPhoto(im,new Date(f.lastModified).getFullYear()+'');im.src=u});e.target.value=''};
-// ===== background: sky, aurora, stars, moon, mountains, snow ground =====
-const bg=document.getElementById('bg'),bx=bg.getContext('2d');
+const bg=document.createElement('canvas'),bx=bg.getContext('2d');const bgTex=new THREE.CanvasTexture(bg);scene.background=bgTex;
 const stars=Array.from({length:220},()=>[Math.random(),Math.random()*.6,Math.random()*1.4+.3,Math.random()*6]);
 const ridge=(seed,amp,base)=>{const pts=[];for(let i=0;i<=40;i++){const x=i/40;pts.push([x,base-amp*(.5+.5*Math.sin(x*9+seed)*Math.cos(x*4.3+seed*2))-amp*.35*Math.abs(Math.sin(x*23+seed))])}return pts};
 const far=ridge(1,.16,.66),near=ridge(4,.12,.74);
-function paintBg(t){const w=bg.width=innerWidth,h=bg.height=innerHeight;
+function paintBg(t){const w=Math.round(innerWidth/2),h=Math.round(innerHeight/2);if(bg.width!==w||bg.height!==h){bg.width=w;bg.height=h}
  const g=bx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#020617');g.addColorStop(.55,'#0b1f3a');g.addColorStop(1,'#10294a');bx.fillStyle=g;bx.fillRect(0,0,w,h);
- for(const[x,y,r,ph]of stars){bx.globalAlpha=.4+.6*Math.abs(Math.sin(t/900+ph));bx.fillStyle='#fff';bx.beginPath();bx.arc(x*w,y*h,r,0,7);bx.fill()}
+ for(const[x,y,r,ph]of stars){bx.globalAlpha=.25+.5*Math.abs(Math.sin(t/900+ph));bx.fillStyle='#fff';bx.beginPath();bx.arc(x*w,y*h,r,0,7);bx.fill()}
  bx.globalAlpha=1;bx.globalCompositeOperation='lighter';
  for(let b=0;b<3;b++){const col=['rgba(40,255,170,','rgba(60,200,255,','rgba(150,90,255,'][b];
   for(let i=0;i<=80;i++){const x=i/80*w,base=h*(.18+b*.06)+Math.sin(i*.12+t/1600+b)*h*.05+Math.sin(i*.31+t/900)*h*.02;
    const len=h*(.18+.08*Math.sin(i*.2+t/1300+b*2));const gr=bx.createLinearGradient(0,base,0,base+len);
-   const a=(.10+.07*Math.sin(i*.4+t/700+b))*(b==2?.6:1);gr.addColorStop(0,col+'0)');gr.addColorStop(.6,col+a+')');gr.addColorStop(1,col+'0)');
+   const a=(.05+.04*Math.sin(i*.4+t/700+b))*(b==2?.6:1);gr.addColorStop(0,col+'0)');gr.addColorStop(.6,col+a+')');gr.addColorStop(1,col+'0)');
    bx.fillStyle=gr;bx.fillRect(x-w/160,base,w/80+1,len)}}
  bx.globalCompositeOperation='source-over';
- const mx=w*.82,my=h*.14,mr=Math.min(w,h)*.035;const mg=bx.createRadialGradient(mx,my,0,mx,my,mr*4);mg.addColorStop(0,'rgba(255,250,220,.5)');mg.addColorStop(1,'rgba(255,250,220,0)');bx.fillStyle=mg;bx.fillRect(mx-mr*4,my-mr*4,mr*8,mr*8);bx.fillStyle='#fdf8e4';bx.beginPath();bx.arc(mx,my,mr,0,7);bx.fill();
+ const mx=w*.82,my=h*.14,mr=Math.min(w,h)*.035;const mg=bx.createRadialGradient(mx,my,0,mx,my,mr*4);mg.addColorStop(0,'rgba(255,250,220,.22)');mg.addColorStop(1,'rgba(255,250,220,0)');bx.fillStyle=mg;bx.fillRect(mx-mr*4,my-mr*4,mr*8,mr*8);bx.fillStyle='#fdf8e4';bx.beginPath();bx.arc(mx,my,mr,0,7);bx.fill();
  const drawR=(pts,top,bot,cap)=>{bx.beginPath();bx.moveTo(0,h);pts.forEach(([x,y])=>bx.lineTo(x*w,y*h));bx.lineTo(w,h);bx.closePath();const rg=bx.createLinearGradient(0,h*.45,0,h*.8);rg.addColorStop(0,top);rg.addColorStop(1,bot);bx.fillStyle=rg;bx.fill();
-  if(cap){bx.strokeStyle='rgba(230,240,255,.55)';bx.lineWidth=2;bx.beginPath();pts.forEach(([x,y],i)=>i?bx.lineTo(x*w,y*h):bx.moveTo(x*w,y*h));bx.stroke()}};
+  if(cap){bx.strokeStyle='rgba(200,215,240,.25)';bx.lineWidth=2;bx.beginPath();pts.forEach(([x,y],i)=>i?bx.lineTo(x*w,y*h):bx.moveTo(x*w,y*h));bx.stroke()}};
  drawR(far,'#2a3f63','#0f1d33',true);drawR(near,'#1a2b47','#0a1426',true);
- const sg2=bx.createLinearGradient(0,h*.8,0,h);sg2.addColorStop(0,'#c9d8ee');sg2.addColorStop(1,'#7f93b5');bx.fillStyle=sg2;bx.beginPath();bx.moveTo(0,h*.82);bx.quadraticCurveTo(w*.5,h*.76,w,h*.82);bx.lineTo(w,h);bx.lineTo(0,h);bx.fill()}
-// ===== gift boxes =====
+ const sg2=bx.createLinearGradient(0,h*.8,0,h);sg2.addColorStop(0,'#5d7194');sg2.addColorStop(1,'#2a3a58');bx.fillStyle=sg2;bx.beginPath();bx.moveTo(0,h*.82);bx.quadraticCurveTo(w*.5,h*.76,w,h*.82);bx.lineTo(w,h);bx.lineTo(0,h);bx.fill()}
 const gifts=[],gc=[[0xc8102e,0xf3c969],[0x1d6b3a,0xf3c969],[0xf3c969,0xc8102e],[0x2b5fd9,0xffffff],[0xffffff,0xc8102e],[0x8a2be2,0xf3c969]];
 for(let i=0;i<10;i++){const sz=.45+Math.random()*.45,[c1,c2]=gc[i%gc.length];const grp=new THREE.Group();
- const box=new THREE.Mesh(new THREE.BoxGeometry(sz,sz,sz),new THREE.MeshStandardMaterial({color:c1,roughness:.5}));grp.add(box);
+ const box=new THREE.Mesh(new THREE.BoxGeometry(sz,sz,sz),new THREE.MeshStandardMaterial({color:c1,roughness:.6,emissive:c1,emissiveIntensity:.05}));grp.add(box);
  const rb=new THREE.MeshStandardMaterial({color:c2,metalness:.6,roughness:.3});
  grp.add(new THREE.Mesh(new THREE.BoxGeometry(sz*1.02,sz*1.02,sz*.16),rb));grp.add(new THREE.Mesh(new THREE.BoxGeometry(sz*.16,sz*1.02,sz*1.02),rb));
  const a=i/10*Math.PI*2+Math.random()*.4,r=TR*.75+Math.random()*1.3;grp.position.set(Math.cos(a)*r,sz/2-.1,Math.sin(a)*r);grp.rotation.y=Math.random()*3;
  const sc=cloud();grp.userData={home:grp.position.clone(),scat:new THREE.Vector3(sc[0]*.8,sc[1],sc[2]*.8)};root.add(grp);gifts.push(grp)}
-scene.add(new THREE.AmbientLight(0xffffff,.55));const dl=new THREE.DirectionalLight(0xfff1cc,.9);dl.position.set(5,10,8);scene.add(dl);
-// ===== fireworks =====
+scene.add(new THREE.AmbientLight(0xffffff,.35));const dl=new THREE.DirectionalLight(0xfff1cc,.6);dl.position.set(5,10,8);scene.add(dl);
 const FW=small?1200:2400,fp=new Float32Array(FW*3),fc=new Float32Array(FW*3),fv=new Float32Array(FW*3),fl=new Float32Array(FW),fb=new Float32Array(FW*3);let fi=0;
 const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(fp,3));fg.setAttribute('color',new THREE.BufferAttribute(fc,3));
 const fwPts=new THREE.Points(fg,new THREE.PointsMaterial({size:.22,map:spr,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(fwPts);
@@ -129,7 +138,6 @@ function stepFw(dt,now){if(!reduce&&now>nextFw){firework();nextFw=now+1800+Math.
  for(let i=0;i<FW;i++){if(fl[i]<=0)continue;fl[i]-=dt*.7;fv[i*3+1]-=dt*2.2;fv[i*3]*=.985;fv[i*3+1]*=.985;fv[i*3+2]*=.985;
   fp[i*3]+=fv[i*3]*dt;fp[i*3+1]+=fv[i*3+1]*dt;fp[i*3+2]+=fv[i*3+2]*dt;const k=Math.min(1,Math.max(0,fl[i]));fc[i*3]=fb[i*3]*k;fc[i*3+1]=fb[i*3+1]*k;fc[i*3+2]=fb[i*3+2]*k;if(fl[i]<=0){fp[i*3+1]=-999}}
  fg.attributes.position.needsUpdate=true;fg.attributes.color.needsUpdate=true}
-// interaction
 let held=false,target=0,mix=0,auto=true,rotY=0,vel=0,tilt=.18,drag=null,moved=0,holdT=null;
 const tog=document.getElementById('tog'),spinB=document.getElementById('spin');
 const setT=v=>{target=v;tog.textContent=v?'Assemble':'Scatter'};
@@ -143,10 +151,12 @@ const up=()=>{if(!drag)return;drag=null;clearTimeout(holdT);cv.style.cursor='gra
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();setT(1)}});
 addEventListener('keyup',e=>{if(e.code==='Space'&&e.target===document.body)setT(0)});
-addEventListener('resize',()=>{renderer.setSize(W(),H());cam.aspect=W()/H();cam.updateProjectionMatrix()});
+addEventListener('resize',()=>{renderer.setSize(W(),H());comp&&comp.setSize(W(),H());U.uPix.value=renderer.getPixelRatio()*innerHeight/2;cam.aspect=W()/H();cam.updateProjectionMatrix()});
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
-let last=performance.now();
+let last=performance.now(),fr=0;
+const comp=new THREE.EffectComposer(renderer);comp.addPass(new THREE.RenderPass(scene,cam));
+const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(W(),H()),.85,.4,.62);comp.addPass(bloom);
 function upd(L,k){const a=L.pos;for(let i=0;i<a.length;i++)a[i]=L.tree[i]+(L.scat[i]-L.tree[i])*k;L.p.geometry.attributes.position.needsUpdate=true}
 function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  const prev=mix;mix+=(target-mix)*Math.min(1,dt*2.2);const k=ease(Math.max(0,Math.min(1,mix)));
@@ -154,16 +164,16 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  if(!drag){vel*=.95;rotY+=vel+(auto&&!reduce?dt*.25:0)}
  root.rotation.y=rotY;
  const d=small?24:19;cam.position.set(0,4.5+Math.sin(tilt)*d,Math.cos(tilt)*d);cam.lookAt(0,4.2,0);
- star.position.y=TH+.4+k*6;halo.position.y=star.position.y;star.rotation.y+=dt*1.2;star.scale.setScalar(1-k*.5);halo.material.opacity=(.8+.2*Math.sin(now/300))*(1-k*.6);
+ star.position.y=TH+.4+k*6;halo.position.y=star.position.y;star.rotation.y+=dt*1.2;star.scale.setScalar(1.5*(1-k*.5));halo.material.opacity=(.8+.2*Math.sin(now/300))*(1-k*.6);
  const c=lights.p.geometry.attributes.color.array;for(let i=0;i<LN;i++){const f=.35+.65*(.5+.5*Math.sin(now/260+i*1.7));c[i*3]=lightBase[i*3]*f;c[i*3+1]=lightBase[i*3+1]*f;c[i*3+2]=lightBase[i*3+2]*f}
  lights.p.geometry.attributes.color.needsUpdate=true;
  photos.forEach(m=>{const u=m.userData;if(!u.tree)return;const p=u.tree.clone().lerp(u.scat,k);p.y+=Math.sin(now/900+u.ph)*.12;m.position.lerp(p,Math.min(1,dt*4));
   m.lookAt(0,m.position.y,0);m.rotateY(Math.PI);m.rotation.z=Math.sin(now/1300+u.ph)*.08;m.scale.setScalar(1+k*.9)});
  const s=sg.attributes.position.array;for(let i=0;i<SN;i++){s[i*3+1]-=dt*(.6+(i%7)*.1);s[i*3]+=Math.sin(now/1500+i)*dt*.15;if(s[i*3+1]<-3)s[i*3+1]=22}
  sg.attributes.position.needsUpdate=true;
- paintBg(now);stepFw(dt,now);
+ if((fr=(fr+1)%2)===0){paintBg(now);bgTex.needsUpdate=true}stepFw(dt,now);U.uTime.value=now/1000;
  gifts.forEach(g=>{g.position.lerpVectors(g.userData.home,g.userData.scat,k);g.rotation.x=k*2;});
- renderer.render(scene,cam);requestAnimationFrame(frame)}
+ comp.render();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 }
 </script>
@@ -195,4 +205,3 @@ function loop(){if(!on)return;
  requestAnimationFrame(loop)}
 </script>
 </body></html>
-<style>body{background:transparent!important}</style>
