@@ -156,7 +156,12 @@ const iPos=new Float32Array(IN*3),iFrom=new Float32Array(IN*3),iRnd=new Float32A
 for(let i=0;i<IN;i++){const t=R()*TAU,p=Math.acos(2*R()-1),r=25+R()*25;iPos.set([r*Math.sin(p)*Math.cos(t),r*Math.cos(p)*.6+3,r*Math.sin(p)*Math.sin(t)-10],i*3)}
 iFrom.set(iPos);
 const ig=new THREE.BufferGeometry();ig.setAttribute('position',new THREE.BufferAttribute(iPos,3));
-const iMat=new THREE.PointsMaterial({size:.28,map:dot,color:0xfff3e0,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});
+const iCol=new Float32Array(IN*3);for(let i=0;i<IN;i++){const q=R(),b=.75+R()*.5;const c=q<.55?[1,.8,.48]:q<.9?[1,.96,.88]:[.72,.84,1];iCol.set([c[0]*b,c[1]*b,c[2]*b],i*3)}
+ig.setAttribute('aC',new THREE.BufferAttribute(iCol,3));ig.setAttribute('aR',new THREE.BufferAttribute(iRnd,1));
+const iMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uT:{value:0},uOp:{value:1},uS:{value:Math.min(devicePixelRatio,2)*innerHeight/(2*Math.tan(cam.fov*Math.PI/360))}},
+ vertexShader:'uniform float uT,uOp,uS;attribute float aR;attribute vec3 aC;varying vec3 vC;varying float vA;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float tw=.55+.45*sin(uT*(1.5+aR*4.)+aR*60.);gl_PointSize=min(.3*(.45+aR*aR*1.4)*uS/-mv.z,24.);vA=tw*uOp;vC=aC;gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.0,d);a=a*a*(1.+smoothstep(.12,.0,d)*2.);gl_FragColor=vec4(vC,a*vA);}'});
+Object.defineProperty(iMat,'opacity',{get(){return this.uniforms.uOp.value},set(v){this.uniforms&&(this.uniforms.uOp.value=v)}});
 const iPts=new THREE.Points(ig,iMat);iPts.frustumCulled=false;scene.add(iPts);
 (async()=>{try{await document.fonts.load('200px "Great Vibes"')}catch(e){}
  txtP=sample(g=>{g.fillStyle='#fff';g.font='190px "Great Vibes",cursive';g.textAlign='center';g.textBaseline='middle';g.fillText('Merry Christmas',700,160)},1400,320,small?1/62:1/46,IN);
@@ -168,7 +173,7 @@ const hintEl=document.getElementById('hint');
 titleEl.style.transition='opacity 1.2s';titleEl.style.opacity=0;root.visible=false;
 const eo=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,cl=x=>Math.max(0,Math.min(1,x));
 const sc=new THREE.Vector3();
-const SFLY=9.3;let sdir=1;function sleighAt(i,T,o){const j=i*3;const ft=stage==='sleigh'?stT*.68:0,amp=Math.sin(Math.min(1,ft/1.2)*Math.PI/2);const bx=Math.sin(ft)*19*amp+Math.sin(T*.5)*.8,by=3+Math.sin(ft*2)*4.5*amp,bz=(Math.cos(ft)-1)*7*amp;if(i===0){const c=Math.cos(ft);sdir+=((c<0?-1:1)-sdir)*.06}const sz=1+bz*.03;o[0]=slP[j]*sdir*sz+bx;o[2]=slP[j+2]+bz;o[1]=slP[j+1]+by+Math.sin(T*8+slP[j])*.05;sc.set(bx,by,bz)}
+const SFLY=9.3;let sdir=1;function sleighAt(i,T,o){const j=i*3;const ft=stage==='sleigh'?stT*.68:0,amp=Math.sin(Math.min(1,ft/1.2)*Math.PI/2);const bx=Math.sin(ft)*19*amp+Math.sin(T*.5)*.8,by=3+Math.sin(ft*2)*4.5*amp,bz=(Math.cos(ft)-1)*7*amp;if(i===0){const c=Math.cos(ft);sdir+=((c<0?-1:1)-sdir)*.06}const sz=1+bz*.03;const lx=slP[j]*sdir*sz,ly=slP[j+1]*sz,ro=Math.cos(ft*2)*.28*amp*sdir,cr=Math.cos(ro),sr=Math.sin(ro);o[0]=lx*cr-ly*sr+bx;o[1]=lx*sr+ly*cr+by+Math.sin(T*8+slP[j])*.05;o[2]=slP[j+2]+bz;sc.set(bx,by,bz)}
 function begin(next){iFrom.set(iPos);stage=next;stT=0}
 const ui=()=>{const tog=document.getElementById('tog');
  if(stage==='words'||stage==='toWords'){hintEl.textContent='✋ Open your palm (or tap Next) to call Santa';tog.textContent='Next ✨'}
@@ -180,7 +185,7 @@ window.storyNext=()=>{const now=performance.now()/1000;if(now-lastStep<3.5||!txt
  if(stage==='words'||stage==='gather'){lastStep=now;begin('toSleigh');ui();return true}
 return false};
 window.storyRestart=()=>{lastStep=performance.now()/1000;root.visible=false;iPts.visible=true;iMat.opacity=1;titleEl.style.opacity=0;target=0;begin('toWords');ui()};
-function stepIntro(dt,T){if(!txtP)return;stT+=dt;const o=[0,0,0];
+function stepIntro(dt,T){if(!txtP)return;iMat.uniforms.uT.value=T;stT+=dt;const o=[0,0,0];
  if(stage==='tree'){introT=INTRO_END;if(iPts.visible){iMat.opacity=Math.max(0,iMat.opacity-dt*1.2);if(iMat.opacity<=0)iPts.visible=false}return}
  introT=0;
  const dur={gather:3.5,toWords:2.5,toSleigh:3,toTree:3.5}[stage]||0;
@@ -188,13 +193,13 @@ function stepIntro(dt,T){if(!txtP)return;stT+=dt;const o=[0,0,0];
   if(stage==='gather'||stage==='words'||stage==='toWords'){tx=txtP[j];ty=txtP[j+1]+Math.sin(T*2+r*30)*.03;tz=txtP[j+2]}
   else if(stage==='toSleigh'||stage==='sleigh'){sleighAt(i,T,o);tx=o[0];ty=o[1];tz=o[2]}
   else{tx=treeP[j];ty=treeP[j+1];tz=treeP[j+2]}
-  if(dur){const e=eo(cl(stT/dur*1.2-r*.2));iPos[j]=iFrom[j]+(tx-iFrom[j])*e;iPos[j+1]=iFrom[j+1]+(ty-iFrom[j+1])*e;iPos[j+2]=iFrom[j+2]+(tz-iFrom[j+2])*e}
+  if(dur){const dl=stage==='gather'||stage==='toWords'?cl((tx+15)/30)*.55+r*.08:r*.25;const e=eo(cl(stT/dur*1.6-dl)),sw=Math.sin(e*Math.PI)*(1.2+r*2.8),an=r*TAU+e*4;iPos[j]=iFrom[j]+(tx-iFrom[j])*e+Math.cos(an)*sw;iPos[j+1]=iFrom[j+1]+(ty-iFrom[j+1])*e+Math.sin(an)*sw*.6;iPos[j+2]=iFrom[j+2]+(tz-iFrom[j+2])*e+Math.sin(an+1)*sw}
   else{iPos[j]=tx;iPos[j+1]=ty;iPos[j+2]=tz}}
  ig.attributes.position.needsUpdate=true;
- if(stage==='sleigh'||stage==='toSleigh')for(let q=0;q<4;q++){const i=ti=(ti+1)%TRN;trail.set([sc.x-5*sdir+(R()-.5)*.4,sc.y-.4+(R()-.5)*.4,sc.z+(R()-.5)*.3],i*3);tl[i]=1}
+ if(stage==='sleigh'||stage==='toSleigh')for(let q=0;q<8;q++){const i=ti=(ti+1)%TRN;trail.set([sc.x-5*sdir+(R()-.5)*.4,sc.y-.4+(R()-.5)*.4,sc.z+(R()-.5)*.3],i*3);tl[i]=1}
  if(stage==='sleigh'&&stT>=SFLY){begin('toTree');ui()}
  if(dur&&stT>=dur+.2){if(stage==='gather'||stage==='toWords')stage='words';else if(stage==='toSleigh'){stage='sleigh';stT=0}
-  else if(stage==='toTree'){stage='tree';root.visible=true;prog=0;target=0;titleEl.style.opacity=1}ui()}
+  else if(stage==='toTree'){stage='tree';try{firework();setTimeout(firework,350);setTimeout(firework,700)}catch(e){}root.visible=true;prog=0;target=0;titleEl.style.opacity=1}ui()}
 }
 setTimeout(ui,50);
 
