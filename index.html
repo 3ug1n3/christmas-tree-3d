@@ -186,7 +186,7 @@ window.storyNext=()=>{const now=performance.now()/1000;if(now-lastStep<3.5||!txt
 return false};
 window.storyRestart=()=>{lastStep=performance.now()/1000;root.visible=false;iPts.visible=true;iMat.opacity=1;titleEl.style.opacity=0;target=0;begin('toWords');ui()};
 function stepIntro(dt,T){if(!txtP)return;iMat.uniforms.uT.value=T;stT+=dt;const o=[0,0,0];
- if(stage==='tree'){introT=INTRO_END;if(iPts.visible){iMat.opacity=Math.max(0,iMat.opacity-dt*1.2);if(iMat.opacity<=0)iPts.visible=false}return}
+ if(stage==='tree'){introT=INTRO_END;if(iPts.visible){iMat.opacity=Math.max(0,iMat.opacity-dt*7);if(iMat.opacity<=0)iPts.visible=false}return}
  introT=0;
  const dur={gather:3.5,toWords:2.5,toSleigh:3,toTree:3.5}[stage]||0;
  for(let i=0;i<IN;i++){const j=i*3,r=iRnd[i];let tx,ty,tz;
