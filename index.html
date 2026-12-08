@@ -168,11 +168,11 @@ const hintEl=document.getElementById('hint');
 titleEl.style.transition='opacity 1.2s';titleEl.style.opacity=0;root.visible=false;
 const eo=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,cl=x=>Math.max(0,Math.min(1,x));
 const sc=new THREE.Vector3();
-function sleighAt(i,T,o){const j=i*3;const bx=Math.sin(T*.5)*2.5,by=3+Math.sin(T*1.1)*.6;o[0]=slP[j]+bx;o[1]=slP[j+1]+by+Math.sin(T*8+slP[j])*.05;o[2]=slP[j+2];sc.set(bx,by,0)}
+const FLY=7.5;let sdir=1;function sleighAt(i,T,o){const j=i*3;const ft=stage==='sleigh'?stT*.85:0,amp=Math.sin(Math.min(1,ft/1.2)*Math.PI/2);const bx=Math.sin(ft)*13*amp+Math.sin(T*.5)*.8,by=3+Math.sin(ft*1.6)*2.6*amp,bz=(Math.cos(ft)-1)*7*amp;if(i===0){const c=Math.cos(ft);sdir+=((c<0?-1:1)-sdir)*.06}const sz=1+bz*.03;o[0]=slP[j]*sdir*sz+bx;o[2]=slP[j+2]+bz;o[1]=slP[j+1]+by+Math.sin(T*8+slP[j])*.05;o[2]=slP[j+2];sc.set(bx,by,bz)}
 function begin(next){iFrom.set(iPos);stage=next;stT=0}
 const ui=()=>{const tog=document.getElementById('tog');
- if(stage==='words'||stage==='toWords'){hintEl.textContent='✋ Open your palm once (or tap Next) to call Santa';tog.textContent='Next ✨'}
- else if(stage==='sleigh'||stage==='toSleigh'){hintEl.textContent='✋ Close your hand, then open your palm again (or tap Next) to grow the tree';tog.textContent='Next ✨'}
+ if(stage==='words'||stage==='toWords'){hintEl.textContent='✋ Open your palm (or tap Next) to call Santa';tog.textContent='Next ✨'}
+ else if(stage==='sleigh'||stage==='toSleigh'){hintEl.textContent='🛷 Santa is flying around… the tree is coming';tog.textContent='Next ✨'}
  else if(stage==='gather'){hintEl.textContent=''}
  else{hintEl.textContent='';tog.textContent=target?'Gather':'Scatter'}
  hintEl.style.opacity=hintEl.textContent?.75:0};
@@ -191,8 +191,9 @@ function stepIntro(dt,T){if(!txtP)return;stT+=dt;const o=[0,0,0];
   if(dur){const e=eo(cl(stT/dur*1.2-r*.2));iPos[j]=iFrom[j]+(tx-iFrom[j])*e;iPos[j+1]=iFrom[j+1]+(ty-iFrom[j+1])*e;iPos[j+2]=iFrom[j+2]+(tz-iFrom[j+2])*e}
   else{iPos[j]=tx;iPos[j+1]=ty;iPos[j+2]=tz}}
  ig.attributes.position.needsUpdate=true;
- if(stage==='sleigh'||stage==='toSleigh')for(let q=0;q<4;q++){const i=ti=(ti+1)%TRN;trail.set([sc.x-5+(R()-.5)*.4,sc.y-.4+(R()-.5)*.4,(R()-.5)*.3],i*3);tl[i]=1}
- if(dur&&stT>=dur+.2){if(stage==='gather'||stage==='toWords')stage='words';else if(stage==='toSleigh')stage='sleigh';
+ if(stage==='sleigh'||stage==='toSleigh')for(let q=0;q<4;q++){const i=ti=(ti+1)%TRN;trail.set([sc.x-5*sdir+(R()-.5)*.4,sc.y-.4+(R()-.5)*.4,sc.z+(R()-.5)*.3],i*3);tl[i]=1}
+ if(stage==='sleigh'&&stT>=FLY){begin('toTree');ui()}
+ if(dur&&stT>=dur+.2){if(stage==='gather'||stage==='toWords')stage='words';else if(stage==='toSleigh'){stage='sleigh';stT=0}
   else if(stage==='toTree'){stage='tree';root.visible=true;prog=0;target=0;titleEl.style.opacity=1}ui()}
 }
 setTimeout(ui,50);
@@ -222,7 +223,7 @@ const setT=v=>{target=v;tog.textContent=v?'Gather':'Scatter'};
 tog.onclick=()=>{if(stage!=='tree'){storyNext();return}setT(target?0:1);ui()};
 document.getElementById('replay').onclick=()=>storyRestart();
 spinB.onclick=()=>{auto=!auto;spinB.textContent=auto?'Pause spin':'Resume spin'};
-window.treeCtl={set:v=>{if(stage!=='tree'){if(v===1)storyNext();return}setT(v);ui()},spin:d=>{vel=d*1.5},restart:()=>storyRestart(),inStory:()=>stage!=='tree'};
+window.treeCtl={set:v=>{if(stage!=='tree'){if(v===1)storyNext();return}setT(v);ui()},spin:d=>{vel=d*1.5},restart:()=>storyRestart(),inStory:()=>false};
 const cv=renderer.domElement;
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};moved=0;cv.setPointerCapture(e.pointerId);held=false;holdT=setTimeout(()=>{if(moved<8&&stage==='tree'){held=true;setT(1);ui()}},300)});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);az-=dx*.006;vel=-dx*.003;pol=Math.max(.9,Math.min(1.75,pol-dy*.004));drag={x:e.clientX,y:e.clientY}});
