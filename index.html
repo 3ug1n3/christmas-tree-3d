@@ -19,15 +19,19 @@ h1{font:700 clamp(28px,5vw,48px)/1.05 'Cormorant Garamond',serif;margin:0;color:
 .bar button:hover,.bar label:hover{background:#1a2d22}
 .bar button:focus-visible,.bar label:focus-within{outline:2px solid var(--gold);outline-offset:2px}
 .bar input{position:absolute;opacity:0;width:1px;height:1px}
+#vid{position:fixed;right:16px;top:16px;width:160px;border-radius:12px;border:1px solid #f3c96988;transform:scaleX(-1);display:none;z-index:2}
+#gest{position:fixed;right:16px;top:140px;color:var(--gold);font-size:13px;z-index:2}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--gold);font:500 22px 'Cormorant Garamond',serif}
 </style>
 <div id="load">Decorating the tree…</div>
-<div class="top"><h1>Merry Christmas</h1><p>Hold anywhere to scatter · release to rebuild · drag to spin</p></div>
+<div class="top"><h1>Merry Christmas</h1><p>Open palm = scatter · fist = rebuild · move hand to spin · or hold anywhere to scatter · release to rebuild · drag to spin</p></div>
 <div class="bar">
 <button id="tog">Scatter</button>
 <label>Add photos<input id="files" type="file" accept="image/*" multiple></label>
 <button id="spin">Pause spin</button>
+<button id="cam">✋ Hand control</button>
 </div>
+<video id="vid" playsinline muted></video>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -39,7 +43,6 @@ const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x03080a,0.035);
 const cam=new THREE.PerspectiveCamera(50,W()/H(),0.1,200);
 const root=new THREE.Group();scene.add(root);
 const small=W()<600, N=small?22000:45000;
-// soft round sprite
 const spr=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'rgba(255,255,255,.8)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 const TH=9,TR=3.6;
 function cloud(){const t=Math.random()*Math.PI*2,p=Math.acos(2*Math.random()-1),r=8+Math.random()*10;return[r*Math.sin(p)*Math.cos(t),r*Math.cos(p)+4,r*Math.sin(p)*Math.sin(t)]}
@@ -54,23 +57,18 @@ function conePt(){const h=Math.pow(Math.random(),.8)*TH;const rad=(1-h/TH)*TR*Ma
  const tier=Math.sin(h*3.2)*.25;return[Math.cos(t)*(rad+tier),h,Math.sin(t)*(rad+tier)]}
 const greens=[[.05,.55,.25],[.1,.75,.35],[.02,.35,.18],[.9,.7,.25]];
 const body=makeLayer(N,.09,()=>{const c=Math.random()<.12?greens[3]:greens[Math.floor(Math.random()*3)];return c},conePt);
-// lights spiral
 const LN=small?260:500,lightCols=[[1,.2,.2],[1,.8,.3],[.4,.7,1],[1,1,1],[1,.4,.8]];
 const lights=makeLayer(LN,.32,i=>lightCols[i%5],i=>{const f=i/LN,h=f*TH,r=(1-f)*TR+.1,t=f*Math.PI*2*9;return[Math.cos(t)*r,h,Math.sin(t)*r]});
 const lightBase=lights.p.geometry.attributes.color.array.slice();
-// ornaments
 const ON=small?60:120;
 const orn=makeLayer(ON,.55,()=>[[.9,.1,.15],[.95,.75,.25],[.8,.85,.95]][Math.floor(Math.random()*3)],()=>{const h=Math.random()*TH*.9,r=(1-h/TH)*TR*.95,t=Math.random()*7;return[Math.cos(t)*r,h,Math.sin(t)*r]});
-// star
 const starShape=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.22:.55,a=i/10*Math.PI*2+Math.PI/2;i?starShape.lineTo(Math.cos(a)*r,Math.sin(a)*r):starShape.moveTo(Math.cos(a)*r,Math.sin(a)*r)}
 const star=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape,{depth:.12,bevelEnabled:false}),new THREE.MeshBasicMaterial({color:0xffd970}));
 star.position.y=TH+.4;root.add(star);
 const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:spr,color:0xffd66b,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));halo.scale.set(3.5,3.5,1);halo.position.y=TH+.45;root.add(halo);
-// snow
 const SN=small?700:1500,sp=new Float32Array(SN*3);for(let i=0;i<SN;i++){sp[i*3]=(Math.random()-.5)*40;sp[i*3+1]=Math.random()*25-3;sp[i*3+2]=(Math.random()-.5)*40}
 const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
 const snow=new THREE.Points(sg,new THREE.PointsMaterial({size:.14,map:spr,color:0xe8eef5,transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(snow);
-// polaroids
 const photos=[];const pgroup=new THREE.Group();root.add(pgroup);
 function polaroid(img,label){const c=document.createElement('canvas');c.width=360;c.height=430;const g=c.getContext('2d');
  g.fillStyle='#fbf8f1';g.fillRect(0,0,360,430);
@@ -87,12 +85,12 @@ let replaced=false;
 document.getElementById('files').onchange=e=>{const fs=[...e.target.files];if(!fs.length)return;
  if(!replaced){photos.splice(0).forEach(m=>pgroup.remove(m));replaced=true}
  fs.forEach(f=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>addPhoto(im,new Date(f.lastModified).getFullYear()+'');im.src=u});e.target.value=''};
-// interaction
 let held=false,target=0,mix=0,auto=true,rotY=0,vel=0,tilt=.18,drag=null,moved=0,holdT=null;
 const tog=document.getElementById('tog'),spinB=document.getElementById('spin');
 const setT=v=>{target=v;tog.textContent=v?'Assemble':'Scatter'};
 tog.onclick=()=>setT(target?0:1);
 spinB.onclick=()=>{auto=!auto;spinB.textContent=auto?'Pause spin':'Resume spin'};
+window.treeCtl={set:setT,spin:d=>{vel=d}};
 const cv=renderer.domElement;
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};moved=0;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';held=false;holdT=setTimeout(()=>{if(moved<8){held=true;setT(1)}},280)});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);vel=dx*.005;rotY+=dx*.008;tilt=Math.max(-.3,Math.min(.6,tilt+dy*.003));drag={x:e.clientX,y:e.clientY}});
@@ -121,5 +119,32 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  renderer.render(scene,cam);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 }
+</script>
+<div id="gest"></div>
+<script type="module">
+import {GestureRecognizer,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3';
+const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
+const M='https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
+const btn=document.getElementById('cam'),vid=document.getElementById('vid'),out=document.getElementById('gest');
+let rec=null,on=false,lastX=null,lastT=-1;
+btn.onclick=async()=>{
+ if(on){on=false;vid.srcObject&&vid.srcObject.getTracks().forEach(t=>t.stop());vid.style.display='none';out.textContent='';btn.textContent='✋ Hand control';return}
+ try{
+  btn.textContent='Loading…';
+  if(!rec){const fs=await FilesetResolver.forVisionTasks(V);rec=await GestureRecognizer.createFromOptions(fs,{baseOptions:{modelAssetPath:M,delegate:'GPU'},runningMode:'VIDEO',numHands:1})}
+  vid.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});await vid.play();
+  vid.style.display='block';on=true;btn.textContent='Stop hand control';loop();
+ }catch(e){btn.textContent='✋ Hand control';out.textContent='Camera not available: '+e.message}
+};
+function loop(){if(!on)return;
+ if(vid.currentTime!==lastT){lastT=vid.currentTime;
+  const r=rec.recognizeForVideo(vid,performance.now());
+  const g=r.gestures[0]&&r.gestures[0][0];
+  if(g){const n=g.categoryName;
+   if(n==='Open_Palm')treeCtl.set(1);else if(n==='Closed_Fist')treeCtl.set(0);
+   out.textContent=n.replace('_',' ');
+   const x=r.landmarks[0][9].x;if(lastX!==null)treeCtl.spin(-(x-lastX)*1.5);lastX=x}
+  else{out.textContent='No hand';lastX=null}}
+ requestAnimationFrame(loop)}
 </script>
 </body></html>
